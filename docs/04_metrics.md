@@ -71,7 +71,7 @@ metrics:
 
 japan の系列は、`total`（トータルリターン）が `cumprod`、`specific`（スペシフィックリターン。リスクモデルのファクターで説明されない、銘柄固有の部分）が `cumsum` です。
 
-系列の `aggregation` は、日次から期間への集約（`source: db` と `source: barra`。`source: file` は集約しません）、フォワードリターンの計算（[02 の 4.4](02_features.md#44-フォワードリターンの定義)）、`alpha_decay` の1期間あたりへの換算にも使います。`source: barra` の系列では `aggregation` を選べません。`series` の値で決まり、`total`（DRTN）は `cumprod`、`specific`（SRTN）は `cumsum` です（[03 の 6 章「source: barra のリターン」](03_config.md#source-barra-のリターン)）。
+系列の `aggregation` は、日次から期間への集約（`source: db` と `source: barra`。`source: file` は集約しません）、フォワードリターンの計算（[02 の 4.4](02_features.md#44-フォワードリターンの定義)）、`alpha_decay` の1期間あたりへの換算にも使います。`source: barra` の系列は `aggregation` を省略でき、省略すると `total`（DRTN）は `cumprod`、`specific`（SRTN）は `cumsum` です（[03 の 6 章「source: barra のリターン」](03_config.md#source-barra-のリターン)）。
 
 累積リターンの方法だけを metric ごとに変えるときは、`aggregation.cumulative` に `{系列名: 方法}` の形で `cumprod` か `cumsum` を書きます。既定は `{}` で、書かなかった系列は系列自身の `aggregation` を使います。
 

@@ -159,6 +159,8 @@ returns:
   #     接続先は risk_models と fs_trfac_glb（asset_id: bid なら risk_models だけ）
   #   currency: USD なら トータルリターンを日次で USD 建てにする（GEM3 / GEMLT は現地通貨建て）。省略時: local
   #   series: {系列名: total | specific}。省略時: {total: total, specific: specific}
+  #     束ね方（省略時: total は cumprod、specific は cumsum）を変える場合は
+  #     {系列名: {column: total | specific, aggregation: cumprod | cumsum}}
   - source: barra
     model: GEM3                 # JPE4 / GEMLT / GEM3
     match_on: Trading_day

@@ -491,7 +491,7 @@ metric は系列名（例: `total`、`specific`、`excess`、`usd_total`）で�
 
 | キー | 型 | 既定値 | 説明 |
 |---|---|---|---|
-| `series` | `{系列名: {column, aggregation}}` | 必須（1件以上。`barra` は書き方が異なり、既定値があります） | 系列の定義 |
+| `series` | `{系列名: {column, aggregation}}` | 必須（1件以上。`barra` は `aggregation` を省略でき、既定値があります） | 系列の定義 |
 | `series.<系列名>.column` | 文字列 | 必須 | ソース上の実カラム名 |
 | `series.<系列名>.aggregation` | `cumprod` / `cumsum` | 必須 | 複数の期間のリターンを束ねる方法 |
 | `convention` | `realized` / `forward` | `realized` | カレンダーの行 t のリターンが、どの期間のリターンかの約束 |
@@ -514,7 +514,7 @@ metric は系列名（例: `total`、`specific`、`excess`、`usd_total`）で�
 - 累積リターンの表の既定の計算方法
 
 系列名は自由に付けられますが、すべてのソースを通して一意でなければなりません。
-束ね方は系列名からは決まらないので、`total` という名前の系列でも `aggregation` は省略できません（`source: barra` だけは `series` の書き方が異なります。[source: barra のリターン](#source-barra-のリターン)）。
+束ね方は系列名からは決まらないので、`total` という名前の系列でも `aggregation` は省略できません（`source: barra` だけは省略できます。[source: barra のリターン](#source-barra-のリターン)）。
 
 **古い config からの移行**: 系列の `kind` は廃止しました。`kind: total` は `aggregation: cumprod` に、`kind: specific` は `aggregation: cumsum` に書き換えます。
 metric の `aggregation.cumulative` のキーは系列名になり、指定は書いた系列だけに効きます。同じ方法にしたい系列が複数あれば、系列ごとに書きます。値の `compound` は `cumprod` に、`sum` は `cumsum` に書き換えます。
@@ -564,7 +564,7 @@ returns:
 | `convention` | `realized` / `forward` | `realized` | 上記と同じ |
 | `currency` | `local` / `USD` | `local` | トータルリターンの通貨。`USD` なら日次で為替を掛けて USD 建てにします。スペシフィックリターンには影響しません |
 | `asset_id` | `nri_code` / `bid` | `JPE4` は `nri_code`、`GEMLT` と `GEM3` は `bid` | 結果の銘柄コードを nri_code にするか、BID のままにするか（下の説明を参照） |
-| `series` | `{系列名: total または specific}` | `{total: total, specific: specific}` | 読む系列。値で Barra のデータを選びます（列名と `aggregation` は選べません） |
+| `series` | `{系列名: total または specific}` または `{系列名: {column, aggregation}}` | `{total: total, specific: specific}` | 読む系列。`total` / `specific` で Barra のデータを選び、`aggregation` で束ね方を変えられます（下の説明を参照） |
 | `valid_range` | `[下限, 上限]` | `[-1, 10]` | 上記と同じ。小数への換算（USD 換算を含む）の後の日次の値を検査します |
 
 ```yaml
@@ -577,6 +577,13 @@ returns:
 ```
 
 - `series` の値が `total` の系列は Barra の日次トータルリターン（DRTN）を読み、`cumprod` で束ねます。値が `specific` の系列は日次スペシフィックリターン（SRTN）を読み、`cumsum` で束ねます。どちらも % を小数に換算します。
+- 束ね方を変える場合は、`{column: 種類, aggregation: 束ね方}` の形で書きます（`column` には `total` か `specific` を書きます）。`aggregation` は、ほかのソースの系列と同じく、日次から期間への集約、フォワードリターン、`alpha_decay` の1期間あたりへの換算、累積リターンの表の既定値に使います（[returns のソースに共通のキー](#returns-のソースに共通のキー-series--aggregation--convention--valid_range)）。
+  ```yaml
+  series:
+    total: total                                         # DRTN を cumprod（既定）
+    specific: {column: specific, aggregation: cumprod}   # SRTN を cumprod で束ねる
+  ```
+  リスクモデルのファクターリターンは常に加算で束ねるので、スペシフィックリターンを `cumprod` にすると、トータル ≈ エクスポージャー × ファクターリターン + スペシフィックリターン の分解とは束ね方が合わなくなります。
 - 系列名は自由に付けられます（例: `series: {jp_total: total, jp_specific: specific}`）。
 - `asset_id: nri_code` は BID を nri_code に変換し、対応のない銘柄は捨てます。`asset_id: bid` は BID のまま使い、シグナルのある銘柄だけを取得します。シグナルの銘柄コードと同じ体系になるほうを選びます。
 - 接続先 `risk_models` と `fs_trfac_glb` の環境変数が必要です（`asset_id: bid` なら `risk_models` だけ）。
@@ -889,7 +896,7 @@ Python API では、`validate(config, check_files=False)` が `--skip-files` に
 | `valid_range` の下限が -1 未満 | `returns.0.file.valid_range` | `Value error, valid_range lower bound must be >= -1 (-100%), got -2.0` |
 | `valid_range` の下限が上限以上 | `returns.0.file.valid_range` | `Value error, valid_range lower bound must be below the upper bound, got (1.0, 0.5)` |
 | DB のリターンに `match_on` がない | `returns.0.db.match_on` | `Field required` |
-| Barra の `series` で列名や `aggregation` を変えようとした（例: `total: {column: DRTN, aggregation: cumprod}`）、または値が `total` / `specific` 以外の文字列 | `returns.0.barra.series` | ``Value error, series 'total': write the Barra return type only (`total` or `specific`); Barra sources have no column or aggregation to choose`` |
+| Barra の `series` の種類が `total` / `specific` 以外（例: `total: {column: DRTN, aggregation: cumprod}`、`total: drtn`） | `returns.0.barra.series` | `` Value error, series 'total': write the Barra return type (`total` or `specific`), optionally as `{column: total\|specific, aggregation: cumprod\|cumsum}` `` |
 | Barra の `model` が違う | `returns.0.barra.model` | `Input should be 'JPE4', 'GEMLT' or 'GEM3'` |
 | `n_jobs` が 0 以下 | `execution.n_jobs` | `Input should be greater than or equal to 1` |
 | `formats` の値が違う | `output.formats.0` | `Input should be 'parquet', 'xlsx' or 'csv'` |

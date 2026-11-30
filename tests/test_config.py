@@ -285,5 +285,45 @@ def test_old_cumulative_method_names_are_rejected(old):
 def test_invalid_barra_series_is_a_validation_error(value):
     """リストなどを書いても TypeError で落ちず、検証エラーになる。"""
     source = {"source": "barra", "model": "JPE4", "match_on": "Trading_day", "series": {"t": value}}
-    with pytest.raises(ValidationError, match="Barra return type only"):
+    with pytest.raises(ValidationError, match="Barra return type"):
         EvaluationConfig.model_validate(_with(returns=[source]))
+
+
+def _barra_returns(series):
+    return {"source": "barra", "model": "JPE4", "match_on": "Trading_day", "series": series}
+
+
+def test_barra_series_aggregation_defaults_and_override():
+    """Barra の系列は種類だけ書けば既定の束ね方、``aggregation`` を書けばその方法になる。"""
+    series = {
+        "t": "total",
+        "s": "specific",
+        "s_prod": {"column": "specific", "aggregation": "cumprod"},
+        "t_sum": {"column": "total", "aggregation": "cumsum"},
+        "t_dict": {"column": "total"},
+    }
+    cfg = EvaluationConfig.model_validate(_with(returns=[_barra_returns(series)]))
+    assert cfg.return_aggregations == {
+        "t": "cumprod",
+        "s": "cumsum",
+        "s_prod": "cumprod",
+        "t_sum": "cumsum",
+        "t_dict": "cumprod",
+    }
+    # model_dump の結果を読み直しても同じになる
+    again = EvaluationConfig.model_validate(cfg.model_dump())
+    assert again.return_aggregations == cfg.return_aggregations
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ({"column": "specific", "aggregation": "compound"}, "'cumprod' or 'cumsum'"),
+        ({"column": "specific", "aggregation": "cumprod", "extra": 1}, "Extra inputs"),
+        ({"aggregation": "cumprod"}, "Barra return type"),
+        ({"column": "SRTN", "aggregation": "cumsum"}, "Barra return type"),
+    ],
+)
+def test_invalid_barra_series_aggregation_is_rejected(value, message):
+    with pytest.raises(ValidationError, match=message):
+        EvaluationConfig.model_validate(_with(returns=[_barra_returns({"s": value})]))

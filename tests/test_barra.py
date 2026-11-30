@@ -244,6 +244,44 @@ def test_returns_local_units_mapping_and_aggregation(world):
             assert specific.loc[key].isna().all()
 
 
+def test_series_aggregation_can_be_overridden(world):
+    """``aggregation`` を書けば、Barra の系列も既定と違う方法で日次から期間に束ねる。"""
+    series = {
+        "t_sum": {"column": "total", "aggregation": "cumsum"},
+        "s_prod": {"column": "specific", "aggregation": "cumprod"},
+        "s_default": {"column": "specific"},  # aggregation を省略すると既定（cumsum）
+    }
+    cfg = EvaluationConfig.model_validate(world.config(returns=[returns_source(series=series)]))
+    assert cfg.return_aggregations == {
+        "t_sum": "cumsum",
+        "s_prod": "cumprod",
+        "s_default": "cumsum",
+    }
+    bundle = build_bundle(cfg).bundle
+    assert bundle.return_aggregations == cfg.return_aggregations
+
+    for key in bundle.dates:
+        row = world.base.index(key)
+        if row + 2 >= len(world.base):
+            continue
+        days = world.period_days(row + 1)
+        days2 = days + world.period_days(row + 2)
+        # 1期間: 日次から期間への集約
+        np.testing.assert_allclose(
+            bundle.forward_returns["t_sum"][1].loc[key].to_numpy(),
+            (world.drtn.loc[days] / 100).sum().to_numpy(),
+        )
+        # 2期間: 期間リターンを束ねてもホライズン全体の日次の複利・加算と一致する
+        np.testing.assert_allclose(
+            bundle.forward_returns["s_prod"][2].loc[key].to_numpy(),
+            ((1 + world.srtn.loc[days2] / 100).prod() - 1).to_numpy(),
+        )
+        np.testing.assert_allclose(
+            bundle.forward_returns["s_default"][2].loc[key].to_numpy(),
+            (world.srtn.loc[days2] / 100).sum().to_numpy(),
+        )
+
+
 def test_returns_in_usd(world):
     cfg = EvaluationConfig.model_validate(
         world.config(returns=[returns_source(currency="USD", series={"usd": "total"})])
@@ -375,7 +413,7 @@ def test_resolve_asof():
 def test_config_rejects_unknown_model_and_column_names(world):
     with pytest.raises(ValidationError, match="JPE4"):
         EvaluationConfig.model_validate(world.config(returns=[returns_source(model="JPE5")]))
-    with pytest.raises(ValidationError, match="Barra return type only"):
+    with pytest.raises(ValidationError, match="Barra return type"):
         EvaluationConfig.model_validate(
             world.config(
                 returns=[returns_source(series={"t": {"column": "x", "aggregation": "cumprod"}})]

@@ -216,7 +216,7 @@ h 行分の期間リターンを束ねる方法は、リターン系列ごとに
 - `alpha_decay` の1期間あたりへの換算
 - 累積リターンの表の既定値。累積リターンだけは、metric のパラメータ `aggregation.cumulative` で系列ごとに変えられます（[04 の 1.3](04_metrics.md#13-リターンの集計規約-aggregation)）
 
-`source: barra` は例外で、`aggregation` を選べません。`series` に `{系列名: total または specific}` と書き、この値で読むデータと束ね方が決まります。`total` は DRTN を `cumprod` で、`specific` は SRTN を `cumsum` で束ねます。
+`source: barra` では `aggregation` を省略できます。`series` に `{系列名: total または specific}` と書くと、`total` は DRTN を `cumprod` で、`specific` は SRTN を `cumsum` で束ねます。別の方法で束ねる場合は `{系列名: {column: specific, aggregation: cumprod}}` のように書きます（[03 の「source: barra のリターン」](03_config.md#source-barra-のリターン)）。
 
 japan（convention は `realized`）の銘柄 `01346` を例にします。config では、系列 `total` は列 `ret` で `aggregation: cumprod`、系列 `specific` は列 `sret` で `aggregation: cumsum` です。`input/returns/` の各ファイルの値は次のとおりです。
 

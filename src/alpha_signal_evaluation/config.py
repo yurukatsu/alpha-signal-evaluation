@@ -42,8 +42,8 @@ OutputFormat: TypeAlias = Literal["parquet", "xlsx", "csv"]
 # cumprod は複利（(1 + r).cumprod() - 1）、cumsum は加算（r.cumsum()）
 Aggregation: TypeAlias = Literal["cumprod", "cumsum"]
 
-# Barra のリターンの種類ごとの束ね方（DRTN は複利、SRTN は加算）。ほかのソースは系列ごとに
-# config の ``aggregation`` で指定する
+# Barra のリターンの種類ごとの束ね方の既定値（DRTN は複利、SRTN は加算）。Barra の系列も
+# ``series`` に ``aggregation`` を書けば変えられる。ほかのソースは系列ごとに必須
 BARRA_AGGREGATION: dict[str, Aggregation] = {"total": "cumprod", "specific": "cumsum"}
 
 
@@ -448,13 +448,16 @@ def _default_barra_asset_id(data: Any) -> Any:
 
 
 def _barra_series(value: Any) -> Any:
-    """Barra の ``series`` の ``{系列名: 種類}`` を ``{系列名: ReturnSeries}`` の形に展開する。
+    """Barra の ``series`` の値を ``{系列名: ReturnSeries}`` の形に展開する。
 
-    種類（``total`` = DRTN / ``specific`` = SRTN）が読むデータと束ね方を決めるので、Barra では
-    列名と ``aggregation`` は選べない。展開済みの形（``model_dump`` の結果）はそのまま受け取る。
+    値は種類だけ（``total`` = DRTN / ``specific`` = SRTN）か、
+    ``{column: 種類, aggregation: 束ね方}``。種類が読むデータを決め、``aggregation`` を
+    省略すると種類ごとの既定値（``BARRA_AGGREGATION``。``total`` は ``cumprod``、``specific`` は
+    ``cumsum``）になる。展開済みの形（``model_dump`` の結果）も同じ形なのでそのまま受け取る。
+    ``aggregation`` の値と未知のキーは ``ReturnSeries`` が検証する。
 
     Raises:
-        ValueError: 値が ``total`` / ``specific`` でも展開済みの形でもない場合。
+        ValueError: 種類が ``total`` / ``specific`` でない場合。
     """
     if not isinstance(value, dict):
         return value
@@ -462,15 +465,15 @@ def _barra_series(value: Any) -> Any:
     for name, item in value.items():
         if isinstance(item, ReturnSeries):
             item = item.model_dump()
-        field = item.get("column") if isinstance(item, dict) else item
-        known = isinstance(field, str) and field in BARRA_AGGREGATION
-        expanded = {"column": field, "aggregation": BARRA_AGGREGATION[field]} if known else None
-        if not known or (isinstance(item, dict) and item != expanded):
+        if isinstance(item, str):
+            item = {"column": item}
+        field = item.get("column") if isinstance(item, dict) else None
+        if not (isinstance(field, str) and field in BARRA_AGGREGATION):
             raise ValueError(
-                f"series {name!r}: write the Barra return type only (`total` or `specific`); "
-                "Barra sources have no column or aggregation to choose"
+                f"series {name!r}: write the Barra return type (`total` or `specific`), "
+                "optionally as `{column: total|specific, aggregation: cumprod|cumsum}`"
             )
-        out[name] = expanded
+        out[name] = {"aggregation": BARRA_AGGREGATION[field], **item}
     return out
 
 
@@ -483,9 +486,9 @@ class BarraReturnsSource(_Base):
     """Barra のトータル・スペシフィックリターン（``returns`` の要素、``source: barra``）。
 
     社内 DB（接続先 ``risk_models``）から日次の DRTN（トータル）・SRTN（スペシフィック）を
-    取得し、``match_on`` の列を境界としてカレンダー期間に集約する（total は複利、
-    specific は加算）。単位の換算（% → 小数）と銘柄 ID の変換（``asset_id``）は
-    読み込み時に行う。詳細は ``data/barra.py``。
+    取得し、``match_on`` の列を境界としてカレンダー期間に集約する（束ね方は系列の
+    ``aggregation``。既定は total が複利、specific が加算）。単位の換算（% → 小数）と
+    銘柄 ID の変換（``asset_id``）は読み込み時に行う。詳細は ``data/barra.py``。
 
     Attributes:
         source: ソース種別の判別子。常に ``"barra"``（YAML ``source: barra``）。
@@ -496,9 +499,11 @@ class BarraReturnsSource(_Base):
         currency: トータルリターンの通貨（YAML ``currency``、既定 ``"local"``）。
             ``local`` は取引通貨建て（DB の値のまま）、``USD`` は日次で為替を掛けて
             USD 建てにする。スペシフィックリターンは通貨によらずそのまま。
-        series: ``{系列名: 種類}``（YAML ``series``、既定 ``{total: total, specific: specific}``）。
-            種類は ``total``（DRTN、``cumprod`` で束ねる）または ``specific``（SRTN、``cumsum`` で
-            束ねる）。系列名は全リターンソースで一意である必要がある。
+        series: ``{系列名: 種類}`` または ``{系列名: {column: 種類, aggregation: 束ね方}}``
+            （YAML ``series``、既定 ``{total: total, specific: specific}``）。種類は ``total``
+            （DRTN）または ``specific``（SRTN）。``aggregation`` を省略すると、``total`` は
+            ``cumprod``、``specific`` は ``cumsum`` で束ねる。系列名は全リターンソースで一意で
+            ある必要がある。
         asset_id: 銘柄 ID（BID）の扱い（YAML ``asset_id``、既定はモデルで決まり ``JPE4`` は
             ``nri_code``、``GEMLT`` / ``GEM3`` は ``bid``）。``nri_code`` は barraid_jp で
             nri_code にし（対応のない銘柄は捨てる）、``bid`` は日本株も含めて BID のまま使う

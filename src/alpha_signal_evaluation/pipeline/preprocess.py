@@ -18,8 +18,8 @@ metrics 側では一切時点をずらさない。loaders（``data/loaders.py``�
         ``realized`` は「行 t-1 → 行 t」の実現リターン（デフォルト）、
         ``forward`` は「行 t → 行 t+1」のリターン。
     集約方法: 複数の日次・期間のリターンを束ねる方法。``cumprod`` は複利、``cumsum`` は加算で、
-        リターン系列ごとに config の ``aggregation`` で指定する（Barra は DRTN が ``cumprod``、
-        SRTN が ``cumsum`` に固定）。ファクターリターンは常に加算。
+        リターン系列ごとに config の ``aggregation`` で指定する（Barra は省略でき、既定は DRTN が
+        ``cumprod``、SRTN が ``cumsum``）。ファクターリターンは常に加算。
 
 処理の流れ（``build_bundle``）:
     1. カレンダーを読み、``make_plan`` で評価行と延長行を決める。
