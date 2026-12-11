@@ -28,7 +28,7 @@ csv でも parquet でも読めるが、型と index がそのまま残る parqu
   （§7）。
 - **本体の出力側（`report/`、`run_info.json`）は変更しない。** そのため残る制約は §8 にまとめる。
 - **欠損は欠損のまま描く。** 線は途切れとして描き、0 埋めや描画前の `dropna` をしない（AGENTS.md の原則2と同じ）。
-- 利用形態は**ローカルで1人で使う**ことを前提にする（認証・ホスティングは対象外）。
+- 利用形態は**信頼できるネットワーク内で使う**ことを前提にする（認証・ホスティングは対象外。§2 の起動を参照）。
 
 ## 2. 配置・依存・起動
 
@@ -46,7 +46,7 @@ dashboard/
     ...              # 組み込み metric ごとに1ファイル
   tests/             # reader / filters / views の単体テスト、本体の出力を読む end-to-end テスト
   .streamlit/
-    config.toml      # localhost だけで待ち受け、利用統計を送らない
+    config.toml      # 全インターフェースで待ち受け（CORS / XSRF 保護なし）、利用統計を送らない
 ```
 
 - **依存**: ルートの `pyproject.toml` の dependency-group `app`（`streamlit`, `plotly`）。
@@ -54,8 +54,11 @@ dashboard/
 - **起動**: `uv run --group app streamlit run dashboard/app.py`
   - 任意で `-- <path>` を付けると、パスの入力欄の初期値になる。
   - `streamlit run` は起動したディレクトリによらず、スクリプトの隣の `.streamlit/config.toml` を読む。
-    社内のデータを表示するので、`server.address = "localhost"` でネットワークに公開しない。
-    ホスト名・社内パスは書かない。
+    `server.address = "0.0.0.0"` で全インターフェースで待ち受け、`enableCORS` / `enableXsrfProtection` は
+    無効にしている（リモートの開発環境やプロキシ越しにブラウザから開けるようにするため）。
+    認証はなく、同じネットワークから届く人は誰でも、パスの入力欄からこのマシン上の任意の出力ディレクトリを読める。
+    社内のデータを表示するので、信頼できないネットワークで起動しない。手元だけで使うなら
+    `--server.address localhost` を付けて起動する。ホスト名・社内パスは書かない。
 - **lint / テスト**: 本体のコマンドの対象（`src tests`）には含めず、別に実行する。
   - `uv run ruff check dashboard` / `uv run ruff format dashboard`
   - `uv run --group app pytest dashboard/tests`
