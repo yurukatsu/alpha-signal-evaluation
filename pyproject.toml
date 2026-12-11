@@ -40,6 +40,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 app = [
+    "plotly>=7.2.0",
     "streamlit>=1.64.0",
 ]
 dev = [

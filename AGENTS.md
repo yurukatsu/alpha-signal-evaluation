@@ -7,6 +7,7 @@
 - テスト: `uv run pytest`
 - Lint / format: `uv run ruff check src tests` / `uv run ruff format src tests`
 - CLI: `uv run alpha-eval {run,validate,metrics list} ...`
+- ダッシュボード: `uv run --group app streamlit run dashboard/app.py [-- <出力ディレクトリ>]`
 
 ## 必ず守る原則
 
@@ -43,6 +44,8 @@ cli → api → validation / pipeline → data → io
   `date` 列を持つテーブルを report 側で切り出すだけで、metric 側の対応は不要（時系列のテーブルには `date` 列を持たせる）。
   `incremental.py` は逐次書き出し（`evaluate(save=...)`、CLI の既定）。途中で落ちてもそれまでの結果を残すため、
   出力に手を入れるときは「metric 1つ分だけ書く」「最後に全体を書く」の両方で同じ結果になるようにする。
+  出力（ディレクトリ構成・テーブル名・列名・`run_info.json`）を変えたら、それを読む `dashboard/`（Streamlit の閲覧用。
+  仕様は `dashboard/README.md`）のテスト `uv run --group app pytest dashboard/tests` も通す。
 
 ## 規約
 
