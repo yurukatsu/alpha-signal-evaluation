@@ -33,6 +33,10 @@ postgres = [
 mysql = [
     "pymysql>=1.2.3",
 ]
+server = [
+    "fastapi>=0.168.0",
+    "uvicorn>=0.54.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
@@ -44,6 +48,8 @@ app = [
     "streamlit>=1.64.0",
 ]
 dev = [
+    "alpha-signal-evaluation[server]",
+    "httpx2>=2.18.1",
     "poethepoet>=0.48.0",
     "pytest>=9.1.1",
     "ruff>=0.16.9",

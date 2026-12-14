@@ -608,7 +608,7 @@ result.tables["summary"]
 
 ### 7.3 並列実行
 
-metric を複数のプロセスで並列に実行できます。config の `execution.n_jobs`（既定は 1）、CLI の `--n-jobs`、`evaluate(n_jobs=...)` のいずれかで指定します。
+metric を複数のプロセスで並列に実行できます。config の `execution.n_jobs`（既定は 1）、CLI の `--n-jobs`、REST API の `n_jobs`（[7.5](#75-rest-api)）、`evaluate(n_jobs=...)` のいずれかで指定します。
 
 - 並列化の単位は metric です。`n_jobs` が 1、または metric が1つなら順に実行します。
 - 結果の並びは、完了した順ではなく config に書いた順です。並列でも出力の内容は変わりません。
@@ -619,7 +619,7 @@ metric を複数のプロセスで並列に実行できます。config の `exec
 
 Python のスクリプトから `n_jobs` を 2 以上にして `evaluate()` を呼ぶ場合は、呼び出しを `if __name__ == "__main__":` の中に書いてください。
 macOS では、これがないと子プロセスの起動に失敗して処理が終わりません（japan の config は `n_jobs: 4` です）。
-子プロセスがスクリプトを先頭から読み込み直す起動方式（spawn）のためで、Windows も同じ方式です。CLI ではこの注意は不要です。
+子プロセスがスクリプトを先頭から読み込み直す起動方式（spawn）のためで、Windows も同じ方式です。CLI と REST API ではこの注意は不要です。
 
 ```python
 from alpha_signal_evaluation import evaluate
@@ -633,6 +633,48 @@ if __name__ == "__main__":
 DB（`source: db` と `source: barra`）から取得した結果は、ローカルの parquet ファイルにキャッシュして再利用します（既定で有効です。ファイルのソースは対象外です）。
 SQL を変えた場合や、評価期間・最大ホライズンを変えて取得範囲が変わった場合は取り直しますが、有効期限はないので、DB 側のデータが更新されたときは自分でキャッシュを消す必要があります。
 設定（`cache.enabled` / `cache.dir`）と消し方は [03 の「cache」](03_config.md#cache) を参照してください。
+
+### 7.5 REST API
+
+CLI の3つのコマンドを、そのまま HTTP で呼べるようにしたサーバー（FastAPI）です。中身は CLI と同じく `evaluate()` / `validate()` を呼ぶだけで、できることは CLI と変わりません。
+
+```sh
+uv sync --extra server                                            # fastapi と uvicorn を入れる（開発用の uv sync でも入る）
+uv run uvicorn alpha_signal_evaluation.server:app                 # http://127.0.0.1:8000 で起動する
+uv run uvicorn alpha_signal_evaluation.server:app --port 8080     # ポートを変える
+```
+
+| エンドポイント | 対応する CLI | 本文（JSON） | 応答（JSON） |
+|---|---|---|---|
+| `POST /run` | `alpha-eval run` | `config`（必須）、`n_jobs`、`output_dir` | `ok`、`status`（metric ごとの `metric` / `name` / `status` / `elapsed_sec`）、`warnings`、`errors`（失敗した metric のキー → トレースバック）、`output_dir` |
+| `POST /validate` | `alpha-eval validate` | `config`（必須）、`skip_files`（既定 `false`） | `ok`、`errors`、`warnings` |
+| `GET /metrics` | `alpha-eval metrics list` | なし | metric ごとの `name` / `description` / `requires` / `params`（パラメータの既定値）/ `params_schema`（パラメータの JSON Schema。`-v` の表示に当たる） |
+
+```sh
+curl -X POST localhost:8000/run -H 'content-type: application/json' \
+     -d '{"config": "examples/japan/config.yaml", "n_jobs": 2}'
+```
+
+HTTP ステータスは次のとおりです（CLI の終了コードとの対応）。
+
+| ステータス | 意味 |
+|---|---|
+| 200 | 実行・検証できた。失敗した metric（`/run`。他の結果は書き出し済み）や意味の検証のエラー（`/validate`）があっても 200 で、`ok` が `false` になる（CLI では終了コード 1） |
+| 404 | config ファイルが存在しない（CLI では終了コード 2） |
+| 422 | config の構造の検証に失敗した、`/run` で意味の検証に失敗した（計算せず、何も書かない）、または本文の誤り（未知の項目など）。`detail` にエラーメッセージのリストが入る |
+| 500 | データ読み込み中の例外など（CLI ではトレースバックを表示して終了コード 1） |
+
+- `config` と `output_dir` はサーバーが動いているマシン上のパスです。相対パスは、サーバーを起動したディレクトリが基準です（CLI の実行ディレクトリと同じ扱い）。config 内の相対パスは、CLI と同じく config ファイルの場所が基準です。
+- `/run` は評価が終わるまで応答しません。結果は CLI と同じく出力先に逐次書き出されるので、途中経過は `run_info.json`（[6.5](#65-逐次書き出し途中で落ちたときに残るもの)）で確かめられます。同じ出力先に同時に2つの `/run` を送らないでください。
+- サーバーは起動時に、起動したディレクトリから親に向かって探した `.env` を読み込みます（CLI と同じ）。ログは INFO で標準エラーに出ます。
+- 認証はありません。既定では `127.0.0.1` で待ち受けるので、同じマシンからしか呼べません。`--host 0.0.0.0` で他のマシンに公開すると、届く人は誰でも、サーバー上の任意のパスの config で評価を実行し、任意のディレクトリに書き出せます。
+- 起動中は `http://127.0.0.1:8000/docs` で、本文と応答の形式を確かめられます（FastAPI が自動で作る画面）。
+- リバースプロキシ越し（`/proxy/8000/` で受けて接頭辞を外して転送する開発環境など）に開く場合は、起動時に `--root-path` で接頭辞を渡します。`/docs` の画面が `openapi.json` をこの接頭辞付きの URL で読み込むようになります。ポートを変えるときは接頭辞も合わせます。
+  プロキシが接頭辞を外して転送する前提なので、サーバーは接頭辞なしのパス（`/metrics` など）で受けます。`--root-path` を付けて起動したサーバーに直接アクセスすると、エンドポイントは呼べますが、`/docs` の画面は `openapi.json` を読み込めません。
+
+  ```sh
+  uv run uvicorn alpha_signal_evaluation.server:app --root-path /proxy/8000
+  ```
 
 ## 8. 実行前の検証（validate）
 

@@ -61,5 +61,5 @@ uv run alpha-eval run examples/japan/config.yaml        # 評価して examples/
 | config の項目（`config.py`、`validation.py`） | [03](03_config.md) |
 | 組み込み metric の計算・パラメータ・出力列 | [04](04_metrics.md) |
 | metric の契約（`metrics/base.py`、`data/bundle.py`、`metrics/_common.py`） | [05](05_adding_metrics.md) と [06](06_ai_prompt.md) のプロンプト |
-| 時点合わせ、出力の形式、CLI | [02](02_features.md) |
+| 時点合わせ、出力の形式、CLI、REST API（`server/`） | [02](02_features.md) |
 | 原則やレイヤー構成 | [01](01_design.md) と `AGENTS.md` |

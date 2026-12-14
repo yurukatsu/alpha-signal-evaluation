@@ -178,9 +178,9 @@ error: output.by_date: dates ['20190101'] are not in the evaluation period (2019
 コードは層に分かれており、依存（import）の向きは一方向です。矢印は「左が右を使う」ことを表します。
 
 ```text
-cli → api → validation / pipeline → data → io
-                        metrics → data.bundle
-                        report  → pipeline.runner
+cli / server → api → validation / pipeline → data → io
+                                 metrics → data.bundle
+                                 report  → pipeline.runner
 ```
 
 大事なのは2行目です。metric が依存するのは DataBundle（と列名の定数、設定の型）だけで、ファイルや DB を読む層を知りません。データの読み込み方を変えても metric は影響を受けず、metric を足しても読み込み側を変える必要がありません。これが「1ファイル置くだけ」を支えています。
@@ -188,6 +188,7 @@ cli → api → validation / pipeline → data → io
 | レイヤー | 場所 | 責務 | やらないこと |
 |---|---|---|---|
 | cli | `cli/main.py` | 引数の解釈、ログの設定、`.env` の読み込み、結果の表示と終了コード | 評価のロジックを持たない（`api` を呼ぶだけ） |
+| server | `server/main.py` | CLI のコマンドを REST API にしたもの（FastAPI）。リクエストの解釈、ログの設定、`.env` の読み込み、結果の JSON 化と HTTP ステータス | cli と同じ（`api` を呼ぶだけ。CLI にない機能を足さない） |
 | api | `api.py` | `evaluate()` と `validate()`。検証 → データ準備 → metric の実行 → レポートの流れを束ねる | データの加工、時点合わせ |
 | 設定の型 | `config.py` | config.yaml のスキーマと構造の検証。各層から参照される | データを読まない |
 | validation | `validation.py` | 意味の検証（原則 3 の2段目） | データの中身を読まない（カレンダーと、列名を確かめるための各ソースの最初のファイルの見出しを除く）。DataBundle を作らない |

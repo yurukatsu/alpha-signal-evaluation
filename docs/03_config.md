@@ -812,7 +812,7 @@ SQL を変えた場合や、評価期間や最大ホライズンを変えて取�
 
 - ユーザー名とパスワードには、`.env.example` に載っている別名も使えます（`LB903_*` の代わりに `LABDB903_USERNAME` / `LABDB903_PASSWORD`、`IRDDB_*` の代わりに `LB904_USERNAME` / `LB904_PASSWORD`、
   `GX1000_*` の代わりに `GX_USERNAME` / `GX_PASSWORD`）。両方が設定されている場合は、表の名前が優先されます。
-- `.env` を自動で読み込むのは CLI（`alpha-eval`）だけです。実行ディレクトリから親に向かって `.env` を探し、すでに設定されている環境変数は上書きしません。
+- `.env` を自動で読み込むのは CLI（`alpha-eval`）と REST API のサーバー（起動時に1回。[02 の 7.5](02_features.md#75-rest-api)）だけです。実行ディレクトリから親に向かって `.env` を探し、すでに設定されている環境変数は上書きしません。
   Python API から使う場合は、環境変数を自分で設定してください。
 - 環境変数が足りない接続先は、検証の時点でエラーとして報告されます（`connection 'risk_models' (RiskModelsConfig): host, username, password not set; ...`）。検証では実際の接続は試しません。
 - 表にない接続先を使うには、`src/alpha_signal_evaluation/io/db/config.py` に接続先のクラスを追加します。DB 名の小文字が、そのまま接続先名として使えるようになります。

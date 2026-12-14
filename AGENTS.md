@@ -8,6 +8,7 @@
 - Lint / format: `uv run ruff check src tests` / `uv run ruff format src tests`
 - CLI: `uv run alpha-eval {run,validate,metrics list} ...`
 - ダッシュボード: `uv run --group app streamlit run dashboard/app.py [-- <出力ディレクトリ>]`
+- REST API: `uv run uvicorn alpha_signal_evaluation.server:app [--root-path /proxy/8000]`（extra `server`。dev group にも含まれる。プロキシ越しなら `--root-path`）
 
 ## 必ず守る原則
 
@@ -25,11 +26,13 @@
 ## レイヤーと依存方向
 
 ```
-cli → api → validation / pipeline → data → io
-                        metrics → data.bundle
-                        report  → pipeline.runner
+cli / server → api → validation / pipeline → data → io
+                                 metrics → data.bundle
+                                 report  → pipeline.runner
 ```
 
+- `cli/`・`server/`: どちらも `api` を呼ぶだけ。`server/`（FastAPI）は CLI のコマンドを REST にしたもので、
+  CLI にない機能を足さない。CLI のコマンド・引数を変えたら `server/` と `tests/test_server.py` も合わせる。
 - `io/`: 物理的な入出力（ファイル読み込み、DB、キャッシュ）。`data/` の型を知らない。
   `io/db` は社内ライブラリ namdb v0.1.2 の構成（`config.py` / `client.py` / `drivers/`）をそのまま取り込んでいる。
   接続先を足すときは `config.py` に Config を追加する（`connections.py` が DB 名で自動的に引けるようにする）。

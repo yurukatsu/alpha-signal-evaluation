@@ -62,6 +62,21 @@ uv run python examples/japan/make_sample_data.py && uv run alpha-eval run exampl
 サンプルの入力データ（`examples/*/input/`）は Git で管理していない（`.gitignore` 対象）。
 最初に `make_sample_data.py` で作る（乱数のシードは固定なので、何度作っても同じデータになる）。
 
+### REST API
+
+CLI の3つのコマンドを HTTP で呼べるようにしたサーバー（FastAPI）。できることは CLI と同じ。
+
+```sh
+uv sync --extra server                              # fastapi / uvicorn（開発用の uv sync でも入る）
+uv run uvicorn alpha_signal_evaluation.server:app   # http://127.0.0.1:8000（/docs で形式を確認できる）
+uv run uvicorn alpha_signal_evaluation.server:app --root-path /proxy/8000   # /proxy/8000/ で転送するプロキシ越しに開く場合
+curl -X POST localhost:8000/run -H 'content-type: application/json' -d '{"config": "config.yaml"}'
+```
+
+`POST /run`（`alpha-eval run`）、`POST /validate`（`alpha-eval validate`）、`GET /metrics`（`alpha-eval metrics list`）。
+パスはサーバー上のパス。失敗した metric があっても 200（`ok: false`）、config の誤りは 422。
+認証はないので、他のマシンに公開しない。詳細は [docs/02 の 7.5](docs/02_features.md#75-rest-api)。
+
 ### Python API
 
 ```python
